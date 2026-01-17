@@ -5,11 +5,24 @@ import { dev } from '$app/environment';
 import { RedisCache } from './redis';
 import type { BaseQueryParams, DocumentResponse, DocumentResponseCollection, FAQContent, HeroContent, PageContent, PricingPlan, StrapiDocument, TestimonialContent } from './strapi-types';
 
-// Create and export the Strapi client instance
-export const strapiClient = createStrapiClient({
-  baseURL: STRAPI_URL,
-  auth: STRAPI_JWT
-});
+// Create Strapi client only if configured (allows non-Strapi projects to use other features)
+function initStrapiClient() {
+  if (!STRAPI_URL || !STRAPI_JWT) {
+    console.warn('[Strapi] STRAPI_URL or STRAPI_JWT not configured - Strapi features disabled');
+    return null;
+  }
+  try {
+    return createStrapiClient({
+      baseURL: STRAPI_URL,
+      auth: STRAPI_JWT
+    });
+  } catch (error) {
+    console.error('[Strapi] Failed to initialize client:', error);
+    return null;
+  }
+}
+
+export const strapiClient = initStrapiClient();
 
 // Import types from the safe client-side types file
 export type {
@@ -121,6 +134,9 @@ export class StrapiContent {
     
     try {
       // Use Strapi Client SDK v5 to fetch data
+      if (!strapiClient) {
+        throw new Error('Strapi client not configured');
+      }
       const collection = strapiClient.collection(contentType);
       const response = await collection.find(queryParams) as DocumentResponseCollection<T>;
 
@@ -177,6 +193,9 @@ export class StrapiContent {
     
     try {
       // Use Strapi Client SDK v5 to fetch single item
+      if (!strapiClient) {
+        throw new Error('Strapi client not configured');
+      }
       const collection = strapiClient.collection(contentType);
       
       const queryParams: BaseQueryParams = {
@@ -237,6 +256,9 @@ export class StrapiContent {
     
     try {
       // Use Strapi Client SDK v5 single type method
+      if (!strapiClient) {
+        throw new Error('Strapi client not configured');
+      }
       const single = strapiClient.single(singleType);
       const response = await single.find({
         locale,
@@ -289,6 +311,9 @@ export class StrapiContent {
     caption?: string;
     name?: string;
   }): Promise<any> {
+    if (!strapiClient) {
+      throw new Error('Strapi client not configured');
+    }
     try {
       const result = await strapiClient.files.upload(file, {
         fileInfo
@@ -299,9 +324,13 @@ export class StrapiContent {
       throw error;
     }
   }
-  
+
   // Get files using Strapi Client SDK v5
   async getFiles(filters?: any): Promise<any[]> {
+    if (!strapiClient) {
+      console.warn('Strapi client not configured - cannot fetch files');
+      return [];
+    }
     try {
       const files = await strapiClient.files.find({
         filters
